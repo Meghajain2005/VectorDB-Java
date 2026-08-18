@@ -4,25 +4,234 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>VectorDB Control Center</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        :root { --bg: #0d1117; --card-bg: #161b22; --text: #e6edf3; --accent: #238636; --accent-light: #44ee88; }
-        body { font-family: -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
-        header { border-bottom: 1px solid #30363d; padding-bottom: 10px; margin-bottom: 20px; }
-        .dashboard-grid { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 20px; height: calc(100vh - 120px); }
-        .panel { background: var(--card-bg); border: 1px solid #30363d; border-radius: 8px; padding: 15px; display: flex; flex-direction: column; overflow-y: auto; }
-        h3 { color: var(--accent-light); margin-top: 0; }
-        input, textarea { width: 100%; padding: 10px; margin-bottom: 10px; background: #21262d; border: 1px solid #30363d; color: var(--text); border-radius: 4px; box-sizing: border-box; }
-        button { width: 100%; padding: 10px; background: var(--accent); border: none; color: white; border-radius: 4px; cursor: pointer; font-weight: bold; margin-bottom: 10px; }
-        button:hover { background: var(--accent-light); color: var(--bg); }
-        .chart-container { flex-grow: 1; min-height: 250px; position: relative; }
-        #answer-chat { padding: 12px; background: #21262d; border: 1px solid #30363d; border-radius: 4px; min-height: 120px; white-space: pre-wrap; font-size: 0.95em; }
-        .result-item { background: #21262d; padding: 8px; border-radius: 4px; margin-bottom: 6px; border-left: 3px solid var(--accent); }
+        :root {
+            --bg-color: #05070a;
+            --glass-bg: rgba(13, 17, 23, 0.65);
+            --glass-border: rgba(0, 242, 254, 0.15);
+            --glass-border-hover: rgba(0, 242, 254, 0.4);
+            
+            /* Neon Palette */
+            --neon-blue: #00f2fe;
+            --neon-blue-glow: rgba(0, 242, 254, 0.5);
+            --neon-green: #00ff88;
+            --neon-green-glow: rgba(0, 255, 136, 0.5);
+            --neon-purple: #bf00ff;
+            --neon-purple-glow: rgba(191, 0, 255, 0.5);
+            --text-main: #f0f6fc;
+            --text-dim: #8b949e;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(191, 0, 255, 0.15) 0px, transparent 45%),
+                radial-gradient(at 100% 100%, rgba(0, 242, 254, 0.15) 0px, transparent 45%),
+                radial-gradient(at 50% 50%, rgba(0, 255, 136, 0.05) 0px, transparent 60%);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        header {
+            border-bottom: 1px solid var(--glass-border);
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        h2 {
+            font-size: 1.5rem;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            font-weight: 800;
+            color: var(--text-main);
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.2);
+        }
+
+        h2 span {
+            color: var(--neon-blue);
+            text-shadow: 0 0 15px var(--neon-blue-glow);
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.6fr 1fr;
+            gap: 20px;
+            height: calc(100vh - 100px);
+        }
+
+        /* Glassmorphism Panels */
+        .panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px) saturate(180%);
+            -webkit-backdrop-filter: blur(16px) saturate(180%);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+            transition: border-color 0.3s ease;
+        }
+
+        .panel:hover {
+            border-color: var(--glass-border-hover);
+        }
+
+        h3 {
+            color: var(--neon-blue);
+            text-shadow: 0 0 8px var(--neon-blue-glow);
+            margin-bottom: 15px;
+            font-size: 1.05rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Input Controls */
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 12px;
+            background: rgba(5, 7, 10, 0.6);
+            border: 1px solid var(--glass-border);
+            color: var(--text-main);
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-family: inherit;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+        }
+
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: var(--neon-green);
+            box-shadow: 0 0 15px var(--neon-green-glow), inset 0 0 8px rgba(0, 0, 0, 0.8);
+        }
+
+        input::placeholder, textarea::placeholder {
+            color: var(--text-dim);
+        }
+
+        /* Glowing Buttons */
+        button {
+            width: 100%;
+            padding: 12px;
+            background: transparent;
+            border: 1.5px solid var(--neon-green);
+            color: var(--neon-green);
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 700;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            transition: all 0.3s ease;
+            text-shadow: 0 0 5px var(--neon-green-glow);
+            box-shadow: 0 0 10px transparent;
+        }
+
+        button:hover {
+            background: var(--neon-green);
+            color: #05070a;
+            box-shadow: 0 0 20px var(--neon-green-glow);
+            text-shadow: none;
+        }
+
+        /* Vector Graph Canvas Area */
+        .graph-container {
+            flex-grow: 1;
+            position: relative;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+        }
+
+        canvas#vectorCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Ingest & Response Containers */
+        #searchResults {
+            flex-grow: 1;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+
+        .result-item {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            border-left: 3px solid var(--neon-purple);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s;
+        }
+
+        .result-item:hover {
+            transform: translateX(3px);
+            border-left-color: var(--neon-blue);
+        }
+
+        .result-item strong {
+            color: var(--neon-blue);
+            font-size: 0.95rem;
+        }
+
+        .result-item small {
+            color: var(--text-dim);
+            display: block;
+            margin-top: 4px;
+        }
+
+        #answer-chat {
+            padding: 14px;
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            min-height: 140px;
+            white-space: pre-wrap;
+            font-size: 0.9em;
+            color: var(--neon-green);
+            font-family: 'Consolas', 'Courier New', monospace;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.8);
+            line-height: 1.5;
+            overflow-y: auto;
+        }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.2); }
+        ::-webkit-scrollbar-thumb { background: rgba(0, 242, 254, 0.2); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--neon-blue); }
+
+        @media (max-width: 1024px) {
+            .dashboard-grid { grid-template-columns: 1fr; height: auto; }
+            .graph-container { min-height: 350px; }
+        }
     </style>
 </head>
 <body>
     <header>
-        <h2>VECTORDB CONTROL CENTER</h2>
+        <h2>VECTORDB <span>CONTROL CENTER</span></h2>
     </header>
 
     <div class="dashboard-grid">
@@ -32,93 +241,193 @@
             <input type="text" id="docTitle" placeholder="Document Title (e.g., Apple Facts)">
             <textarea id="docText" rows="4" placeholder="Enter text chunk..."></textarea>
             <button onclick="insertDocument()">📥 INGEST DOCUMENT</button>
-            <div id="searchResults" style="margin-top:10px;"></div>
+            <div id="searchResults"></div>
         </div>
 
-        <!-- Panel 2: Vector Space Graph -->
+        <!-- Panel 2: Vector Space Network Graph -->
         <div class="panel">
             <h3>2. Vector Space Graph</h3>
-            <div class="chart-container">
-                <canvas id="vectorChart"></canvas>
+            <div class="graph-container">
+                <canvas id="vectorCanvas"></canvas>
             </div>
         </div>
 
-        <!-- Panel 3: RAG Query -->
+        <!-- Panel 3: RAG Pipeline Query -->
         <div class="panel">
             <h3>3. Ask AI (RAG Pipeline)</h3>
             <textarea id="askInput" rows="3" placeholder="Ask a question based on ingested docs...">what is an apple?</textarea>
             <button onclick="performAskAI()">🤖 ASK AI</button>
-            <div id="answer-chat">Responses will appear here...</div>
+            <div id="answer-chat">System Ready... Awaiting query input.</div>
         </div>
     </div>
 
     <script>
-        const ctx = document.getElementById('vectorChart').getContext('2d');
-        const vectorChart = new Chart(ctx, {
-            type: 'bubble',
-            data: {
-                datasets: [
-                    { label: 'Query Vector', data: [], backgroundColor: '#44ee88', radius: 10 },
-                    { label: 'Indexed Chunks', data: [], backgroundColor: '#58a6ff', radius: 7 }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    x: { grid: { color: '#30363d' }, ticks: { color: '#8b949e' } },
-                    y: { grid: { color: '#30363d' }, ticks: { color: '#8b949e' } }
-                },
-                plugins: { legend: { labels: { color: '#e6edf3' } } }
-            }
-        });
+        // Interactive Neon Vector Graph Engine
+        const canvas = document.getElementById('vectorCanvas');
+        const ctx = canvas.getContext('2d');
 
-        async function insertDocument() {
-    const title = document.getElementById('docTitle').value;
-    const text = document.getElementById('docText').value;
-    if (!title || !text) return alert("Please fill both Title and Text.");
+        let width, height;
+        let chunkNodes = [];
+        let queryNode = null;
 
-    try {
-        const res = await fetch('/doc/insert', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ title, text })
-        });
-        const data = await res.json();
-
-        if (data.error) {
-            alert("Ingestion Error: " + data.error);
-        } else {
-            alert("Ingested! Chunks inserted: " + (data.chunks_inserted || 0));
-            document.getElementById('docText').value = '';
-            loadStoredChunks();
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            width = canvas.width;
+            height = canvas.height;
+            drawGraph();
         }
-    } catch (e) {
-        alert("Network/Server Error: " + e.message);
-    }
-}
+
+        window.addEventListener('resize', resizeCanvas);
+
+        function drawGraph() {
+            ctx.clearRect(0, 0, width, height);
+
+            // Draw Cyber Grid Lines
+            ctx.strokeStyle = 'rgba(0, 242, 254, 0.05)';
+            ctx.lineWidth = 1;
+            const gridSize = 30;
+
+            for (let x = 0; x < width; x += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, height);
+                ctx.stroke();
+            }
+            for (let y = 0; y < height; y += gridSize) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(width, y);
+                ctx.stroke();
+            }
+
+            // Draw Edges between Chunk Nodes
+            for (let i = 0; i < chunkNodes.length; i++) {
+                for (let j = i + 1; j < chunkNodes.length; j++) {
+                    const dist = Math.hypot(chunkNodes[i].x - chunkNodes[j].x, chunkNodes[i].y - chunkNodes[j].y);
+                    if (dist < 180) {
+                        ctx.beginPath();
+                        ctx.moveTo(chunkNodes[i].x, chunkNodes[i].y);
+                        ctx.lineTo(chunkNodes[j].x, chunkNodes[j].y);
+                        ctx.strokeStyle = 'rgba(191, 0, 255, 0.3)';
+                        ctx.lineWidth = 1.5;
+                        ctx.stroke();
+                    }
+                }
+            }
+
+            // Draw Edges to Active Query Node
+            if (queryNode) {
+                chunkNodes.forEach(node => {
+                    ctx.beginPath();
+                    ctx.moveTo(queryNode.x, queryNode.y);
+                    ctx.lineTo(node.x, node.y);
+                    ctx.strokeStyle = 'rgba(0, 255, 136, 0.4)';
+                    ctx.setLineDash([4, 4]);
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                });
+
+                // Draw Query Node
+                ctx.beginPath();
+                ctx.arc(queryNode.x, queryNode.y, 14, 0, Math.PI * 2);
+                ctx.fillStyle = '#00ff88';
+                ctx.shadowColor = '#00ff88';
+                ctx.shadowBlur = 20;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                ctx.fillStyle = '#05070a';
+                ctx.font = 'bold 10px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('QUERY', queryNode.x, queryNode.y + 3);
+            }
+
+            // Draw Chunk Nodes
+            chunkNodes.forEach((node, idx) => {
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, 10, 0, Math.PI * 2);
+                ctx.fillStyle = '#00f2fe';
+                ctx.shadowColor = '#00f2fe';
+                ctx.shadowBlur = 12;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                ctx.fillStyle = '#e0e0e0';
+                ctx.font = '11px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(`C${idx + 1}`, node.x, node.y - 14);
+            });
+        }
+
+        // Backend Integration Functions
+        async function insertDocument() {
+            const title = document.getElementById('docTitle').value;
+            const text = document.getElementById('docText').value;
+            if (!title || !text) return alert("Please fill both Title and Text.");
+
+            try {
+                const res = await fetch('/doc/insert', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ title, text })
+                });
+                const data = await res.json();
+
+                if (data.error) {
+                    alert("Ingestion Error: " + data.error);
+                } else {
+                    document.getElementById('docText').value = '';
+                    loadStoredChunks();
+                }
+            } catch (e) {
+                alert("Network/Server Error: " + e.message);
+            }
+        }
 
         async function loadStoredChunks() {
-            const res = await fetch('/search');
-            const data = await res.json();
-            
-            const resultsDiv = document.getElementById('searchResults');
-            resultsDiv.innerHTML = '';
-            
-            const graphPoints = [];
-            data.forEach((item, index) => {
-                resultsDiv.innerHTML += `<div class="result-item"><strong>${item.title}</strong><br><small>${item.text}</small></div>`;
-                graphPoints.push({ x: (index + 1) * 2, y: Math.sin(index + 1) * 5, r: 8 });
-            });
+            try {
+                const res = await fetch('/search');
+                const data = await res.json();
+                
+                const resultsDiv = document.getElementById('searchResults');
+                resultsDiv.innerHTML = '';
+                
+                chunkNodes = [];
+                const padding = 50;
 
-            vectorChart.data.datasets[1].data = graphPoints;
-            vectorChart.update();
+                data.forEach((item, index) => {
+                    resultsDiv.innerHTML += `
+                        <div class="result-item">
+                            <strong>${item.title || 'Chunk ' + (index + 1)}</strong>
+                            <small>${item.text}</small>
+                        </div>`;
+
+                    // Generate distributed graph positions inside canvas
+                    const angle = (index / Math.max(data.length, 1)) * Math.PI * 2;
+                    const radius = Math.min(width, height) * 0.28;
+                    chunkNodes.push({
+                        x: width / 2 + Math.cos(angle) * radius + (Math.random() * 20 - 10),
+                        y: height / 2 + Math.sin(angle) * radius + (Math.random() * 20 - 10)
+                    });
+                });
+
+                drawGraph();
+            } catch (e) {
+                console.error("Failed to load chunks:", e);
+            }
         }
 
         async function performAskAI() {
             const question = document.getElementById('askInput').value;
             const answerBox = document.getElementById('answer-chat');
-            answerBox.innerText = "Generating response via Ollama...";
+            answerBox.innerText = "⚡ Processing query vector & contacting Ollama...";
+
+            // Place Query Node at center
+            queryNode = { x: width / 2, y: height / 2 };
+            drawGraph();
 
             try {
                 const res = await fetch('/doc/ask', {
@@ -128,15 +437,16 @@
                 });
                 const data = await res.json();
                 answerBox.innerText = data.answer || data.error || "No response returned.";
-
-                vectorChart.data.datasets[0].data = [{ x: 0, y: 0, r: 10 }];
-                vectorChart.update();
             } catch(e) {
                 answerBox.innerText = "Error: " + e.message;
             }
         }
 
-        loadStoredChunks();
+        // Initialize Canvas & Data on startup
+        setTimeout(() => {
+            resizeCanvas();
+            loadStoredChunks();
+        }, 100);
     </script>
 </body>
 </html>
