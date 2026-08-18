@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VectorDB Control Center</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --bg: #0d1117; --card-bg: #161b22; --text: #e6edf3; --accent: #238636; --accent-light: #44ee88; }
+        body { font-family: -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+        header { border-bottom: 1px solid #30363d; padding-bottom: 10px; margin-bottom: 20px; }
+        .dashboard-grid { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 20px; height: calc(100vh - 120px); }
+        .panel { background: var(--card-bg); border: 1px solid #30363d; border-radius: 8px; padding: 15px; display: flex; flex-direction: column; overflow-y: auto; }
+        h3 { color: var(--accent-light); margin-top: 0; }
+        input, textarea { width: 100%; padding: 10px; margin-bottom: 10px; background: #21262d; border: 1px solid #30363d; color: var(--text); border-radius: 4px; box-sizing: border-box; }
+        button { width: 100%; padding: 10px; background: var(--accent); border: none; color: white; border-radius: 4px; cursor: pointer; font-weight: bold; margin-bottom: 10px; }
+        button:hover { background: var(--accent-light); color: var(--bg); }
+        .chart-container { flex-grow: 1; min-height: 250px; position: relative; }
+        #answer-chat { padding: 12px; background: #21262d; border: 1px solid #30363d; border-radius: 4px; min-height: 120px; white-space: pre-wrap; font-size: 0.95em; }
+        .result-item { background: #21262d; padding: 8px; border-radius: 4px; margin-bottom: 6px; border-left: 3px solid var(--accent); }
+    </style>
+</head>
+<body>
+    <header>
+        <h2>VECTORDB CONTROL CENTER</h2>
+    </header>
+
+    <div class="dashboard-grid">
+        <!-- Panel 1: Document Ingestion -->
+        <div class="panel">
+            <h3>1. Document Ingest</h3>
+            <input type="text" id="docTitle" placeholder="Document Title (e.g., Apple Facts)">
+            <textarea id="docText" rows="4" placeholder="Enter text chunk..."></textarea>
+            <button onclick="insertDocument()">📥 INGEST DOCUMENT</button>
+            <div id="searchResults" style="margin-top:10px;"></div>
+        </div>
+
+        <!-- Panel 2: Vector Space Graph -->
+        <div class="panel">
+            <h3>2. Vector Space Graph</h3>
+            <div class="chart-container">
+                <canvas id="vectorChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Panel 3: RAG Query -->
+        <div class="panel">
+            <h3>3. Ask AI (RAG Pipeline)</h3>
+            <textarea id="askInput" rows="3" placeholder="Ask a question based on ingested docs...">what is an apple?</textarea>
+            <button onclick="performAskAI()">🤖 ASK AI</button>
+            <div id="answer-chat">Responses will appear here...</div>
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('vectorChart').getContext('2d');
+        const vectorChart = new Chart(ctx, {
+            type: 'bubble',
+            data: {
+                datasets: [
+                    { label: 'Query Vector', data: [], backgroundColor: '#44ee88', radius: 10 },
+                    { label: 'Indexed Chunks', data: [], backgroundColor: '#58a6ff', radius: 7 }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { grid: { color: '#30363d' }, ticks: { color: '#8b949e' } },
+                    y: { grid: { color: '#30363d' }, ticks: { color: '#8b949e' } }
+                },
+                plugins: { legend: { labels: { color: '#e6edf3' } } }
+            }
+        });
+
+        async function insertDocument() {
+    const title = document.getElementById('docTitle').value;
+    const text = document.getElementById('docText').value;
+    if (!title || !text) return alert("Please fill both Title and Text.");
+
+    try {
+        const res = await fetch('/doc/insert', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ title, text })
+        });
+        const data = await res.json();
+
+        if (data.error) {
+            alert("Ingestion Error: " + data.error);
+        } else {
+            alert("Ingested! Chunks inserted: " + (data.chunks_inserted || 0));
+            document.getElementById('docText').value = '';
+            loadStoredChunks();
+        }
+    } catch (e) {
+        alert("Network/Server Error: " + e.message);
+    }
+}
+
+        async function loadStoredChunks() {
+            const res = await fetch('/search');
+            const data = await res.json();
+            
+            const resultsDiv = document.getElementById('searchResults');
+            resultsDiv.innerHTML = '';
+            
+            const graphPoints = [];
+            data.forEach((item, index) => {
+                resultsDiv.innerHTML += `<div class="result-item"><strong>${item.title}</strong><br><small>${item.text}</small></div>`;
+                graphPoints.push({ x: (index + 1) * 2, y: Math.sin(index + 1) * 5, r: 8 });
+            });
+
+            vectorChart.data.datasets[1].data = graphPoints;
+            vectorChart.update();
+        }
+
+        async function performAskAI() {
+            const question = document.getElementById('askInput').value;
+            const answerBox = document.getElementById('answer-chat');
+            answerBox.innerText = "Generating response via Ollama...";
+
+            try {
+                const res = await fetch('/doc/ask', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ question })
+                });
+                const data = await res.json();
+                answerBox.innerText = data.answer || data.error || "No response returned.";
+
+                vectorChart.data.datasets[0].data = [{ x: 0, y: 0, r: 10 }];
+                vectorChart.update();
+            } catch(e) {
+                answerBox.innerText = "Error: " + e.message;
+            }
+        }
+
+        loadStoredChunks();
+    </script>
+</body>
+</html>
