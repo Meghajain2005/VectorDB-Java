@@ -47,13 +47,13 @@ VectorDB-Java/
    ollama pull nomic-embed-text
    ollama pull llama3.2
 
-```
+   ```
 
 2. **Compile Java Source Files**:
-```bash
-javac -d bin src/*.java
+  ```bash
+  javac -d bin src/*.java
 
-```
+  ```
 
 
 3. **Start the Server**:
