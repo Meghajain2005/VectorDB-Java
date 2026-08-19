@@ -16,7 +16,7 @@ A lightweight, in-memory Java vector database engine and Retrieval-Augmented Gen
 * **AI Infrastructure**: Ollama (`nomic-embed-text`, `llama3.2`)
 
 ## Project Structure
-Copy and paste the text block below directly into your **`README.md`** file:
+
 
 ```markdown
 # VectorDB Java & RAG Control Center
